@@ -853,6 +853,25 @@ input.other {
   border: 1px solid var(--line);
   border-radius: 3px;
 }
+.md .md-table {
+  margin: 0 0 8px;
+  overflow-x: auto;
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.md th,
+.md td {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: var(--surface);
+  font-weight: 600;
+}
 .md pre.ask-block {
   margin: 0 0 8px;
 }

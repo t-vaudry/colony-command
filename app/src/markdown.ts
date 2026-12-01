@@ -16,7 +16,33 @@ function inline(s: string): string {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
 }
 
-/** Markdown to HTML. Supports paragraphs, headings, lists, fenced code, and inline spans. */
+/** Cells of a table row; `\|` stays a literal pipe and code spans keep theirs. */
+function splitRow(line: string): string[] {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  const cells: string[] = [];
+  let cur = "";
+  let inCode = false;
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k];
+    if (c === "\\" && s[k + 1] === "|") {
+      cur += "|";
+      k++;
+    } else if (c === "`") {
+      inCode = !inCode;
+      cur += c;
+    } else if (c === "|" && !inCode) {
+      cells.push(cur.trim());
+      cur = "";
+    } else cur += c;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+const isDelimRow = (line: string) => line.length < 500 && line.includes("-") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line);
+
+/** Markdown to HTML. Supports paragraphs, headings, lists, tables, fenced code, and inline spans. */
 export function md(text: string): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
@@ -41,6 +67,26 @@ export function md(text: string): string {
       for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
       out.push(`<pre class="ask-block">${esc(code.join("\n"))}</pre>`);
       continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && isDelimRow(lines[i + 1])) {
+      const head = splitRow(line);
+      const aligns = splitRow(lines[i + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : /^:-/.test(c) ? "left" : ""));
+      if (head.length === aligns.length) {
+        flushPara();
+        flushList();
+        const cell = (tag: string, c: string, n: number) =>
+          `<${tag}${aligns[n] ? ` style="text-align:${aligns[n]}"` : ""}>${inline(esc(c))}</${tag}>`;
+        const rows: string[] = [];
+        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) {
+          const cells = splitRow(lines[i]);
+          rows.push(`<tr>${aligns.map((_, n) => cell("td", cells[n] ?? "", n)).join("")}</tr>`);
+        }
+        i--;
+        out.push(
+          `<div class="md-table"><table><thead><tr>${head.map((c, n) => cell("th", c, n)).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`,
+        );
+        continue;
+      }
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
     const li = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/.exec(line);
