@@ -40,7 +40,7 @@ function splitRow(line: string): string[] {
   cells.push(cur.trim());
   return cells;
 }
-const isDelimRow = (line: string) => line.includes("-") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line);
+const isDelimRow = (line: string) => line.length < 500 && line.includes("-") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line);
 
 /** Markdown to HTML. Supports paragraphs, headings, lists, tables, fenced code, and inline spans. */
 export function md(text: string): string {
